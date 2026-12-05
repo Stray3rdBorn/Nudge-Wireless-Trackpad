@@ -1,0 +1,12 @@
+[
+  { "type": "move", "dx": 12, "dy": -5 },
+  { "type": "click", "button": "left" },
+  { "type": "click", "button": "right" },
+  { "type": "scroll", "dx": 0, "dy": -3 },
+  { "type": "volume", "action": "up" },
+  { "type": "volume", "action": "down" },
+  { "type": "volume", "action": "mute" },
+  { "type": "media", "action": "play_pause" },
+  { "type": "media", "action": "next" },
+  { "type": "media", "action": "previous" }
+]

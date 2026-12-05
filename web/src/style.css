@@ -1,0 +1,42 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #14141c;
+  color: #f2f2f5;
+}
+
+#buttons {
+  display: grid;
+  gap: 12px;
+}
+
+button {
+  padding: 18px;
+  font-size: 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #2b2b3a;
+  color: inherit;
+}
+
+button:active {
+  background: #4a4a66;
+}
+
+#touchpad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 45vh;
+  margin-bottom: 16px;
+  padding: 16px;
+  box-sizing: border-box;
+  text-align: center;
+  color: #8a8aa3;
+  background: #1f1f2b;
+  border-radius: 14px;
+  /* Stops the browser from scrolling or zooming the page while a finger moves on the pad. */
+  touch-action: none;
+  user-select: none;
+}
