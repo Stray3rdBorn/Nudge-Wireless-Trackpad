@@ -6,3 +6,17 @@ export type Command =
   | { type: "scroll"; dx: number; dy: number }
   | { type: "volume"; action: "up" | "down" | "mute" }
   | { type: "media"; action: "play_pause" | "next" | "previous" };
+
+// first message on every connection, mirrors the Hello enum in src/message.rs
+export type Hello =
+  // new phone
+  | { type: "pair"; secret: string; name: string }
+  // returning phone
+  | { type: "login"; token: string };
+
+// what the PC answers to a hello
+export type Welcome =
+  // pairing worked, here is the token to keep
+  | { type: "paired"; token: string }
+  // token accepted, already taken, or refused
+  | { type: "welcome" | "busy" | "denied" };

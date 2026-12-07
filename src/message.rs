@@ -37,8 +37,25 @@ pub enum MediaAction {
     Previous,
 }
 
+// the very first thing a phone has to say, kept apart from commands so a stranger can't sneak one in
+#[derive(Debug, Deserialize, PartialEq)]
+// the "type" field picks which kind of hello it is
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Hello {
+    // brand new phone, shows the secret from the QR and says its name
+    Pair { secret: String, name: String },
+    // phone that paired before, just shows its token
+    Login { token: String },
+}
+
 // Turns the text from the socket into a command, any unknown or malformed message is an error.
 pub fn parse(text: &str) -> Result<Command, serde_json::Error> {
+    serde_json::from_str(text)
+}
+
+// same thing but for the hello
+pub fn parse_hello(text: &str) -> Result<Hello, serde_json::Error> {
+    // serde does all the checking
     serde_json::from_str(text)
 }
 
@@ -99,5 +116,18 @@ mod tests {
     #[test]
     fn plain_text_is_rejected() {
         assert!(parse("hello").is_err());
+    }
+
+     // a command must never pass as a hello, and the other way round
+    #[test]
+    fn hello_and_command_stay_apart() {
+        // a real login
+        let hello = r#"{"type":"login","token":"abc"}"#;
+        // reads fine as a hello
+        assert!(parse_hello(hello).is_ok());
+        // but not as a command
+        assert!(parse(hello).is_err());
+        // and a click is no hello
+        assert!(parse_hello(r#"{"type":"click","button":"left"}"#).is_err());
     }
 }
