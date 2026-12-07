@@ -1,8 +1,8 @@
-use std::sync::mpsc::{self, Sender};
-use std::thread;
-
+use std::sync::mpsc::{self, Sender}; // to send commands over to the input thread
+use std::thread; // the input thread is started in main, and runs until the program exits
+// the enigo crate is used to control the mouse and keyboard, and is the only dependency that needs to be installed on the target machine
 use enigo::{Axis, Coordinate, Direction, Enigo, InputError, Key, Keyboard, Mouse, Settings};
-
+// the message module is used to parse the text messages from the phone into commands, and format the replies
 use crate::message::{Button, Command, MediaAction, VolumeAction};
 
 // Starts the thread that owns the connection to the keyboard and mouse.
@@ -16,9 +16,11 @@ pub fn start() -> Result<Sender<Command>, String> {
         // The connection is created inside the thread, so it never has to move between threads.
         let mut enigo = match Enigo::new(&Settings::default()) {
             Ok(enigo) => {
+                // so I can see when the input thread is ready, and when it fails to start
                 let _ = ready_sender.send(Ok(()));
                 enigo
             }
+            // If the connection cannot be opened, the program cannot continue, so the error is sent back to main and the thread exits.
             Err(error) => {
                 let _ = ready_sender.send(Err(error.to_string()));
                 return;
@@ -33,7 +35,7 @@ pub fn start() -> Result<Sender<Command>, String> {
             }
         }
     });
-
+    // Wait for the input thread to report whether it could open the connection, and return the sender if it could.
     ready_receiver
         .recv()
         .map_err(|_| "input thread stopped before it was ready".to_string())??;
@@ -61,6 +63,7 @@ fn apply(enigo: &mut Enigo, command: Command) -> Result<(), InputError> {
     }
 }
 
+// Converts the button from the message into the button used by enigo
 fn mouse_button(button: &Button) -> enigo::Button {
     match button {
         Button::Left => enigo::Button::Left,
@@ -68,6 +71,7 @@ fn mouse_button(button: &Button) -> enigo::Button {
     }
 }
 
+// Converts the volume action from the message into the key used by enigo
 fn volume_key(action: &VolumeAction) -> Key {
     match action {
         VolumeAction::Up => Key::VolumeUp,
@@ -76,6 +80,7 @@ fn volume_key(action: &VolumeAction) -> Key {
     }
 }
 
+// Converts the media action from the message into the key used by enigo
 fn media_key(action: &MediaAction) -> Key {
     match action {
         MediaAction::PlayPause => Key::MediaPlayPause,
