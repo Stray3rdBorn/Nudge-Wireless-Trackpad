@@ -8,9 +8,13 @@
   </head>
   <body>
     <h1>Nudge</h1>
-    <p id="status">connecting</p>
+    <p id="status">Connecting</p>
     <div id="touchpad">Drag to move, tap to click, two fingers to scroll</div>
-    <div id="buttons"></div>
+    <div id="buttons">
+      <div class="row" id="row-clicks"></div>
+      <div class="row" id="row-volume"></div>
+      <div class="row" id="row-media"></div>
+    </div>
     <p id="reply"></p>
     <script type="module" src="/src/main.ts"></script>
   </body>
