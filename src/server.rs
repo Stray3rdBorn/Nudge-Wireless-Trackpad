@@ -272,10 +272,10 @@ async fn handle_socket(mut socket: WebSocket, app: Arc<App>) {
     loop {
         tokio::select! {
             incoming = socket.recv() => {
-                // closed, broken or too big, all the same to us
+                // closed, broken or too big, all the same 
                 let Some(Ok(message)) = incoming else { break };
 
-                // any sign of life counts, pongs included
+                // any sign of life counts, pings included
                 let now = Instant::now();
                 heard = now;
 
