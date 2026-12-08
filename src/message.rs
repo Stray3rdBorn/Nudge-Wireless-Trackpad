@@ -118,7 +118,7 @@ mod tests {
         assert!(parse("hello").is_err());
     }
 
-     // a command must never pass as a hello, and the other way round
+    // a command must never pass as a hello, and the other way round
     #[test]
     fn hello_and_command_stay_apart() {
         // a real login
