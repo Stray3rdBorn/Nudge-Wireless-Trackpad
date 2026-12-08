@@ -1,5 +1,7 @@
 // saved phones
 mod devices;
+// yes or no checks
+mod guard;
 // mouse and keyboard
 mod input;
 // message shapes
@@ -11,6 +13,8 @@ mod server;
 
 // address types
 use std::net::{IpAddr, SocketAddr};
+// file paths
+use std::path::PathBuf;
 
 // command line reader
 use clap::{Parser, Subcommand};
@@ -37,6 +41,13 @@ enum Action {
         #[arg(long)]
         pair: bool,
     },
+    /// Show the paired phones
+    Devices,
+    /// Remove a paired phone, the id comes from the devices list
+    Revoke {
+        /// Id of the phone to remove
+        id: String,
+    },
 }
 
 // prints a problem and quits
@@ -47,12 +58,47 @@ fn fail(message: String) -> ! {
     std::process::exit(1);
 }
 
-// starts the async runtime and runs main inside it
-#[tokio::main]
-async fn main() {
-    // read what was typed, only "start" exists for now
-    let Action::Start { pair } = Cli::parse().command;
+// where devices.json lives, no point going on without it
+fn devices_path() -> PathBuf {
+    devices::default_path()
+        .unwrap_or_else(|| fail("APPDATA is not set, no place to keep paired phones.".to_string()))
+}
 
+// prints the phones as a little table
+fn list() {
+    let path = devices_path();
+    let phones = devices::load(&path)
+        .unwrap_or_else(|error| fail(format!("Could not read {}: {error}", path.display())));
+    if phones.is_empty() {
+        println!("No paired phones.");
+        return;
+    }
+    let now = devices::now();
+    println!("{:<10}{:<34}LAST SEEN", "ID", "NAME");
+    for phone in phones {
+        println!(
+            "{:<10}{:<34}{}",
+            phone.id,
+            phone.name,
+            devices::ago(now, phone.last_seen)
+        );
+    }
+}
+
+// removes one phone, a running server drops it on its next message or ping answer, so within 15 seconds
+fn revoke(id: &str) {
+    let path = devices_path();
+    match devices::revoke(&path, id) {
+        Ok(Some(name)) => println!("Revoked {name} ({id})."),
+        Ok(None) => fail(format!(
+            "No paired phone with id {id}. Run devices to see the ids."
+        )),
+        Err(error) => fail(format!("Could not update {}: {error}", path.display())),
+    }
+}
+
+// runs the server
+async fn start(pair: bool) {
     // Only the local network address is used, so the server is not reachable from the internet.
     let ip = match local_ip_address::local_ip() {
         // a home network style address
@@ -61,14 +107,9 @@ async fn main() {
         _ => fail("No local network address found. Connect to wifi and try again.".to_string()),
     };
 
-    // find the folder for the device list
-    let Some(path) = devices::default_path() else {
-        // can't go on without it
-        fail("APPDATA is not set, no place to keep paired phones.".to_string());
-    };
+    let path = devices_path();
     // load once now so a damaged file stops everything early
     let paired = match devices::load(&path) {
-        // all good
         Ok(paired) => paired,
         // say which file is broken
         Err(error) => fail(format!("Could not read {}: {error}", path.display())),
@@ -76,9 +117,7 @@ async fn main() {
 
     // Opens the connection to the mouse and keyboard before anything listens for the phone.
     let input = match input::start() {
-        // ready
         Ok(input) => input,
-        // not available
         Err(error) => fail(format!(
             "Could not start mouse and keyboard control: {error}"
         )),
@@ -88,7 +127,6 @@ async fn main() {
     let address = SocketAddr::new(IpAddr::V4(ip), PORT);
     // claim the port
     let listener = match tokio::net::TcpListener::bind(address).await {
-        // got it
         Ok(listener) => listener,
         // probably taken already
         Err(error) => fail(format!("Could not listen on {address}: {error}")),
@@ -107,20 +145,28 @@ async fn main() {
     if let Some(secret) = pairing.secret() {
         // the part after # never gets sent to a server by the browser
         let link = format!("http://{address}/#{secret}");
-        // draw it
         match pairing::qr(&link) {
-            // show the QR
             Ok(code) => println!("Scan within 2 minutes to pair:\n{code}"),
-            // drawing failed
             Err(error) => fail(format!("Could not draw the QR: {error}")),
         }
     }
 
     // bundle what the server needs
-    let app = server::App::new(input, path, pairing);
+    let app = server::App::new(input, path, pairing, address);
+    // the connect info version hands every request the caller's address, the gate needs it
+    let service = server::router(app).into_make_service_with_connect_info::<SocketAddr>();
     // serve until stopped
-    if let Err(error) = axum::serve(listener, server::router(app)).await {
-        // report why it stopped
+    if let Err(error) = axum::serve(listener, service).await {
         fail(format!("Server stopped: {error}"));
+    }
+}
+
+// starts the async runtime and picks what to run
+#[tokio::main]
+async fn main() {
+    match Cli::parse().command {
+        Action::Start { pair } => start(pair).await,
+        Action::Devices => list(),
+        Action::Revoke { id } => revoke(&id),
     }
 }
