@@ -2,8 +2,8 @@ body {
   margin: 0;
   padding: 16px;
   font-family: system-ui, sans-serif;
-  background: #14141c;
-  color: #f2f2f5;
+  background: #a44200;
+  color: #feca71;
 }
 
 #buttons {
@@ -35,7 +35,7 @@ button {
   font-size: 14px;
   border: 0;
   border-radius: 10px;
-  background: #2b2b3a;
+  background: #6c120c;
   color: inherit;
 }
 
@@ -67,8 +67,8 @@ button:active {
   padding: 16px;
   box-sizing: border-box;
   text-align: center;
-  color: #8a8aa3;
-  background: #1f1f2b;
+  color: #d58936;
+  background: #421619;
   border-radius: 14px;
   /* Stops the browser from scrolling or zooming the page while a finger moves on the pad. */
   touch-action: none;
