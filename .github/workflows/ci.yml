@@ -1,0 +1,42 @@
+# runs the checks on every push to main and on every pull request
+name: CI
+
+# when the workflow wakes up
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# the job only reads the code, so that is all it gets
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # windows because that is where nudge really runs
+    runs-on: windows-latest
+    steps:
+      # gets the code onto the runner
+      - uses: actions/checkout@v7
+      # node is needed to build the phone page
+      - uses: actions/setup-node@v7
+        with:
+          # same major version the page is built with locally
+          node-version: 22
+          # reuse downloaded packages between runs
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # the exe embeds web/dist, so the page has to exist before any cargo command runs
+      - name: Build the phone page
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      # reuse downloaded crates and build output between runs
+      - uses: Swatinem/rust-cache@v2
+      # formatting has to match what cargo fmt would write
+      - run: cargo fmt --check
+      # clippy warnings count as failures
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      # all the unit tests
+      - run: cargo test --locked
