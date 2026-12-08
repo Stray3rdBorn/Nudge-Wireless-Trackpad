@@ -4,11 +4,6 @@ body {
   font-family: system-ui, sans-serif;
   background: #14141c;
   color: #f2f2f5;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
 #buttons {
@@ -16,8 +11,27 @@ body {
   flex-direction: column;
   gap: 8px;
 }
+
+/* pairing form stacked top to bottom */
+#pair:not([hidden]) {
+  /* grid keeps it simple */
+  display: grid;
+  /* breathing room */
+  gap: 12px;
+}
+
+/* the name box */
+input {
+  /* easy to tap */
+  padding: 18px;
+  /* 16px or more stops phones zooming in */
+  font-size: 18px;
+  /* same corners as the buttons */
+  border-radius: 10px;
+}
+
 button {
-  padding: 12px 6px;
+  padding: 14px 6px;
   font-size: 14px;
   border: 0;
   border-radius: 10px;
@@ -49,14 +63,14 @@ button:active {
   align-items: center;
   justify-content: center;
   height: 45vh;
-  min-height: 0; /* lets it shrink so buttons fit */
-  margin-bottom: 8px;
+  margin-bottom: 16px;
   padding: 16px;
   box-sizing: border-box;
   text-align: center;
   color: #8a8aa3;
   background: #1f1f2b;
   border-radius: 14px;
+  /* Stops the browser from scrolling or zooming the page while a finger moves on the pad. */
   touch-action: none;
   user-select: none;
 }

@@ -9,12 +9,23 @@
   <body>
     <h1>Nudge</h1>
     <p id="status">Connecting</p>
-    <div id="touchpad">Drag to move, tap to click, two fingers to scroll</div>
-    <div id="buttons">
-      <div class="row" id="row-clicks"></div>
-      <div class="row" id="row-volume"></div>
-      <div class="row" id="row-media"></div>
-    </div>
+    <!-- only shows up after scanning the QR -->
+    <form id="pair" hidden>
+      <!-- name for this phone -->
+      <input id="name" placeholder="Name this phone" maxlength="32" required />
+      <!-- sends the pairing request -->
+      <button>Pair</button>
+    </form>
+    <!-- the remote itself, hidden until the PC lets the phone in -->
+    <main id="remote" hidden>
+      <div id="touchpad">Drag to move, tap to click, two fingers to scroll</div>
+      <!-- volume and media buttons get added here -->
+      <div id="buttons">
+        <div class="row" id="row-clicks"></div>
+        <div class="row" id="row-volume"></div>
+        <div class="row" id="row-media"></div>
+      </div>
+    </main>
     <p id="reply"></p>
     <script type="module" src="/src/main.ts"></script>
   </body>
