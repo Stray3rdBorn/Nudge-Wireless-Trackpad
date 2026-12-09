@@ -21,3 +21,12 @@ serde_json = "1.0.154"
 sha2 = "0.11.3"
 # sync and time are for the one phone lock and the login timeout
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+
+# smaller and faster exe for releases, only the release build gets slower
+[profile.release]
+# lets the compiler look at the whole program at once
+lto = true
+# builds in one piece so it can optimize across everything
+codegen-units = 1
+# drops debug symbols from the exe
+strip = true
