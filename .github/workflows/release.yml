@@ -48,17 +48,28 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       # the actual release build
-      - run: cargo build --release --locked
-      # gives the exe a versioned name and writes its checksum next to it
-      - name: Name the exe and write its checksum
+      - run:
+          cargo build --release --locked
+          # names the exe nudge.exe, builds a zip with the same name inside, and writes checksums
+      - name: Package
         shell: bash
         run: |
-          name="nudge-${GITHUB_REF_NAME}-windows-x64.exe"
-          cp target/release/nudge.exe "$name"
-          sha256sum "$name" > "$name.sha256"
-      # creates the release, attaches both files and lets GitHub write the notes
+          cp target/release/nudge.exe nudge.exe
+          mkdir package
+          cp target/release/nudge.exe package/nudge.exe
+          (cd package && 7z a "../nudge-${GITHUB_REF_NAME}-windows-x64.zip" nudge.exe)
+          sha256sum nudge.exe > nudge.exe.sha256
+          sha256sum "nudge-${GITHUB_REF_NAME}-windows-x64.zip" > "nudge-${GITHUB_REF_NAME}-windows-x64.zip.sha256"
+      # creates the release with the loose exe, the zip, and both checksums
       - name: Publish the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" nudge-*.exe nudge-*.exe.sha256 --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            nudge.exe \
+            nudge.exe.sha256 \
+            "nudge-${GITHUB_REF_NAME}-windows-x64.zip" \
+            "nudge-${GITHUB_REF_NAME}-windows-x64.zip.sha256" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes --generate-notes
