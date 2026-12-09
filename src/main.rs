@@ -27,9 +27,9 @@ const PORT: u16 = 8787;
 // the whole command line
 #[derive(Parser)]
 struct Cli {
-    // which subcommand was typed
+    // which subcommand was typed, none at all means a plain start (double clicking the exe)
     #[command(subcommand)]
-    command: Action,
+    command: Option<Action>,
 }
 
 // every subcommand (the /// lines show up in --help)
@@ -165,8 +165,10 @@ async fn start(pair: bool) {
 #[tokio::main]
 async fn main() {
     match Cli::parse().command {
-        Action::Start { pair } => start(pair).await,
-        Action::Devices => list(),
-        Action::Revoke { id } => revoke(&id),
+        // no subcommand, same as start without the pair flag
+        None => start(false).await,
+        Some(Action::Start { pair }) => start(pair).await,
+        Some(Action::Devices) => list(),
+        Some(Action::Revoke { id }) => revoke(&id),
     }
 }
