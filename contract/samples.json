@@ -8,5 +8,8 @@
   { "type": "volume", "action": "mute" },
   { "type": "media", "action": "play_pause" },
   { "type": "media", "action": "next" },
-  { "type": "media", "action": "previous" }
+  { "type": "media", "action": "previous" },
+  { "type": "media", "action": "previous" },
+  { "type": "drag", "action": "start" },
+  { "type": "drag", "action": "end" }
 ]
