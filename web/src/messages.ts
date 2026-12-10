@@ -5,7 +5,9 @@ export type Command =
   | { type: "click"; button: "left" | "right" }
   | { type: "scroll"; dx: number; dy: number }
   | { type: "volume"; action: "up" | "down" | "mute" }
-  | { type: "media"; action: "play_pause" | "next" | "previous" };
+  | { type: "media"; action: "play_pause" | "next" | "previous" }
+  | { type: "media"; action: "play_pause" | "next" | "previous" }
+  | { type: "drag"; action: "start" | "end" };
 
 // first message on every connection, mirrors the Hello enum in src/message.rs
 export type Hello =
