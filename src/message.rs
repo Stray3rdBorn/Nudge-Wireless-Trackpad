@@ -12,7 +12,7 @@ pub enum Command {
     Scroll { dx: i32, dy: i32 },
     Volume { action: VolumeAction },
     Media { action: MediaAction },
-        // holds or lets go of the left button, used for dragging
+    // holds or lets go of the left button, used for dragging
     Drag { action: DragAction },
 }
 
@@ -86,7 +86,7 @@ mod tests {
         }
     }
 
-        // only start and end are known, anything else is refused
+    // only start and end are known, anything else is refused
     #[test]
     fn drag_needs_a_known_action() {
         assert!(parse(r#"{"type":"drag","action":"start"}"#).is_ok());

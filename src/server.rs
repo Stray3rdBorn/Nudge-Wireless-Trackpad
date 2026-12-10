@@ -44,7 +44,7 @@ use crate::devices;
 // the yes or no checks
 use crate::guard::{self, MAX_MESSAGE, RateLimit};
 // hello and command parsing
-use crate::message::{self, Command, DragAction, Hello, Manage};
+use crate::message::{self, Command, DragAction, Hello};
 // pairing window
 use crate::pairing::Pairing;
 
@@ -363,7 +363,7 @@ async fn handle_socket(mut socket: WebSocket, app: Arc<App>) {
         }
     }
 
-        // a phone that leaves mid drag would leave the mouse button stuck down
+    // a phone that leaves mid drag would leave the mouse button stuck down
     if dragging {
         println!("let go of a held mouse button");
         let _ = app.input.send(Command::Drag {
