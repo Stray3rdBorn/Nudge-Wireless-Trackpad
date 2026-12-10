@@ -1,3 +1,5 @@
+// typing commands into the running window
+mod console;
 // saved phones
 mod devices;
 // yes or no checks
@@ -15,6 +17,8 @@ mod server;
 use std::net::{IpAddr, SocketAddr};
 // file paths
 use std::path::PathBuf;
+// shared ownership of the app
+use std::sync::Arc;
 
 // command line reader
 use clap::{Parser, Subcommand};
@@ -47,6 +51,9 @@ enum Action {
     Revoke {
         /// Id of the phone to remove
         id: String,
+        /// Skip the question and remove it right away
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -73,27 +80,56 @@ fn list() {
         println!("No paired phones.");
         return;
     }
-    let now = devices::now();
-    println!("{:<10}{:<34}LAST SEEN", "ID", "NAME");
-    for phone in phones {
-        println!(
-            "{:<10}{:<34}{}",
-            phone.id,
-            phone.name,
-            devices::ago(now, phone.last_seen)
-        );
+    println!("{}", devices::table(&phones));
+}
+
+// asks a question and only a y counts as a yes
+fn confirm(question: &str) -> bool {
+    println!("{question} Type y to confirm.");
+    let mut answer = String::new();
+    // a closed input or an error reads as no
+    if std::io::stdin().read_line(&mut answer).is_err() {
+        return false;
+    }
+    matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes")
+}
+
+// removes one phone, a running server drops it on its next message or recheck, so within 30 seconds
+fn revoke(id: &str, yes: bool) {
+    let path = devices_path();
+    let phones = devices::load(&path)
+        .unwrap_or_else(|error| fail(format!("Could not read {}: {error}", path.display())));
+    // the name goes into the question so it is clear what is about to go
+    let Some(phone) = phones.iter().find(|phone| phone.id == id) else {
+        fail(format!(
+            "No paired phone with id {id}. Run devices to see the ids."
+        ));
+    };
+    if !yes && !confirm(&format!("Remove {} ({})?", phone.name, phone.id)) {
+        println!("Cancelled.");
+        return;
+    }
+    match devices::revoke(&path, id) {
+        Ok(Some(name)) => println!("Revoked {name} ({id})."),
+        Ok(None) => fail(format!("{id} was already gone.")),
+        Err(error) => fail(format!("Could not update {}: {error}", path.display())),
     }
 }
 
-// removes one phone, a running server drops it on its next message or ping answer, so within 15 seconds
-fn revoke(id: &str) {
-    let path = devices_path();
-    match devices::revoke(&path, id) {
-        Ok(Some(name)) => println!("Revoked {name} ({id})."),
-        Ok(None) => fail(format!(
-            "No paired phone with id {id}. Run devices to see the ids."
-        )),
-        Err(error) => fail(format!("Could not update {}: {error}", path.display())),
+// waits until the program is told to stop, from Ctrl+C or from closing the window
+async fn wait_for_exit() {
+    #[cfg(windows)]
+    {
+        // closing the console window is a different signal from Ctrl+C on Windows
+        let mut close = tokio::signal::windows::ctrl_close().expect("could not watch window close");
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = close.recv() => {}
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
     }
 }
 
@@ -114,6 +150,11 @@ async fn start(pair: bool) {
         // say which file is broken
         Err(error) => fail(format!("Could not read {}: {error}", path.display())),
     };
+
+    // a hard kill can leave phones marked active, nobody is connected at startup so reset them without touching last seen
+    if let Err(error) = devices::offline_all(&path, false) {
+        fail(format!("Could not update {}: {error}", path.display()));
+    }
 
     // Opens the connection to the mouse and keyboard before anything listens for the phone.
     let input = match input::start() {
@@ -136,11 +177,19 @@ async fn start(pair: bool) {
     println!("Nudge is running. Open http://{address} on the phone.");
 
     // open pairing if asked, or if nobody is paired yet
-    let pairing = if pair || paired.is_empty() {
+    let full = paired.len() >= devices::MAX_PHONES;
+    let pairing = if (pair || paired.is_empty()) && !full {
         Pairing::open()
     } else {
         Pairing::closed()
     };
+    // asked for a QR but there is no room
+    if pair && full {
+        println!(
+            "Paired phone limit ({}) reached, remove a phone first.",
+            devices::MAX_PHONES
+        );
+    }
     // an open window has a secret to show
     if let Some(secret) = pairing.secret() {
         // the part after # never gets sent to a server by the browser
@@ -151,8 +200,19 @@ async fn start(pair: bool) {
         }
     }
 
+    println!("Type help for commands.");
+
     // bundle what the server needs
-    let app = server::App::new(input, path, pairing, address);
+    let app = Arc::new(server::App::new(input, path, pairing, address));
+    // the window starts listening to typed commands
+    console::start(app.clone());
+    // Ctrl+C or closing the window saves the leave time of a connected phone first
+    let watcher = app.clone();
+    tokio::spawn(async move {
+        wait_for_exit().await;
+        watcher.shutdown();
+        std::process::exit(0);
+    });
     // the connect info version hands every request the caller's address, the gate needs it
     let service = server::router(app).into_make_service_with_connect_info::<SocketAddr>();
     // serve until stopped
@@ -169,6 +229,6 @@ async fn main() {
         None => start(false).await,
         Some(Action::Start { pair }) => start(pair).await,
         Some(Action::Devices) => list(),
-        Some(Action::Revoke { id }) => revoke(&id),
+        Some(Action::Revoke { id, yes }) => revoke(&id, yes),
     }
 }
