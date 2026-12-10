@@ -3,7 +3,7 @@ use std::thread; // the input thread is started in main, and runs until the prog
 // the enigo crate is used to control the mouse and keyboard, and is the only dependency that needs to be installed on the target machine
 use enigo::{Axis, Coordinate, Direction, Enigo, InputError, Key, Keyboard, Mouse, Settings};
 // the message module is used to parse the text messages from the phone into commands, and format the replies
-use crate::message::{Button, Command, MediaAction, VolumeAction};
+use crate::message::{Button, Command, MediaAction, VolumeAction, DragAction};
 
 // Starts the thread that owns the connection to the keyboard and mouse.
 // Commands go in through the returned sender and are carried out one at a time, in order.
@@ -58,8 +58,11 @@ fn apply(enigo: &mut Enigo, command: Command) -> Result<(), InputError> {
             }
             Ok(())
         }
+         // Start keeps the left button pressed, End lets it go, so moves in between become a drag.
+        Command::Drag { action } => enigo.button(enigo::Button::Left, drag_direction(&action)),
         Command::Volume { action } => enigo.key(volume_key(&action), Direction::Click),
         Command::Media { action } => enigo.key(media_key(&action), Direction::Click),
+       
     }
 }
 
@@ -68,6 +71,14 @@ fn mouse_button(button: &Button) -> enigo::Button {
     match button {
         Button::Left => enigo::Button::Left,
         Button::Right => enigo::Button::Right,
+    }
+}
+
+// Press holds the button down, Release lets it go.
+fn drag_direction(action: &DragAction) -> Direction {
+    match action {
+        DragAction::Start => Direction::Press,
+        DragAction::End => Direction::Release,
     }
 }
 
@@ -111,5 +122,11 @@ mod tests {
         assert_eq!(media_key(&MediaAction::PlayPause), Key::MediaPlayPause);
         assert_eq!(media_key(&MediaAction::Next), Key::MediaNextTrack);
         assert_eq!(media_key(&MediaAction::Previous), Key::MediaPrevTrack);
+    }
+
+        #[test]
+    fn drag_actions_map_to_press_and_release() {
+        assert_eq!(drag_direction(&DragAction::Start), Direction::Press);
+        assert_eq!(drag_direction(&DragAction::End), Direction::Release);
     }
 }
