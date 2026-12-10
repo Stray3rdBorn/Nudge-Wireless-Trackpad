@@ -12,6 +12,8 @@ pub enum Command {
     Scroll { dx: i32, dy: i32 },
     Volume { action: VolumeAction },
     Media { action: MediaAction },
+        // holds or lets go of the left button, used for dragging
+    Drag { action: DragAction },
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -35,6 +37,14 @@ pub enum MediaAction {
     PlayPause,
     Next,
     Previous,
+}
+
+// start presses the left button down, end lets it go
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum DragAction {
+    Start,
+    End,
 }
 
 // the very first thing a phone has to say, kept apart from commands so a stranger can't sneak one in
@@ -69,11 +79,18 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let samples: Vec<serde_json::Value> = serde_json::from_str(SAMPLES).unwrap();
-        assert_eq!(samples.len(), 10);
+        assert_eq!(samples.len(), 12);
         for sample in samples {
             let text = sample.to_string();
             assert!(parse(&text).is_ok(), "sample did not parse: {text}");
         }
+    }
+
+        // only start and end are known, anything else is refused
+    #[test]
+    fn drag_needs_a_known_action() {
+        assert!(parse(r#"{"type":"drag","action":"start"}"#).is_ok());
+        assert!(parse(r#"{"type":"drag","action":"hold"}"#).is_err());
     }
 
     #[test]
