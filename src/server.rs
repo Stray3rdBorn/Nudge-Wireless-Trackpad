@@ -44,7 +44,7 @@ use crate::devices;
 // the yes or no checks
 use crate::guard::{self, MAX_MESSAGE, RateLimit};
 // hello and command parsing
-use crate::message::{self, Command, Hello};
+use crate::message::{self, Command, DragAction, Hello, Manage};
 // pairing window
 use crate::pairing::Pairing;
 
@@ -260,6 +260,8 @@ async fn handle_socket(mut socket: WebSocket, app: Arc<App>) {
 
     // counts messages per second
     let mut limit = RateLimit::new();
+    // true while the left button is held down for a drag, it must never outlive the connection
+    let mut dragging = false;
     // last time anything at all came in from the phone
     let mut heard = Instant::now();
     // devices.json as it looked a moment ago, any change means it's worth a reread
@@ -305,6 +307,10 @@ async fn handle_socket(mut socket: WebSocket, app: Arc<App>) {
                                 // Moves and scrolls arrive dozens of times a second, printing them would flood the terminal.
                                 if !matches!(command, Command::Move { .. } | Command::Scroll { .. }) {
                                     println!("{command:?}");
+                                }
+                                                                // remember the button state so it can be let go if the phone vanishes
+                                if let Command::Drag { action } = &command {
+                                    dragging = matches!(action, DragAction::Start);
                                 }
                                 // A failed send means the input thread has stopped, so nothing can be carried out.
                                 if app.input.send(command).is_ok() {
@@ -357,6 +363,14 @@ async fn handle_socket(mut socket: WebSocket, app: Arc<App>) {
         }
     }
 
+        // a phone that leaves mid drag would leave the mouse button stuck down
+    if dragging {
+        println!("let go of a held mouse button");
+        let _ = app.input.send(Command::Drag {
+            action: DragAction::End,
+        });
+    }
+
     // slot frees itself right after this
-    println!("phone disconnected");
+    println!("Phone disconnected.");
 }
