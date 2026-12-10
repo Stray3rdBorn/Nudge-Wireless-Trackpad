@@ -79,7 +79,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let samples: Vec<serde_json::Value> = serde_json::from_str(SAMPLES).unwrap();
-        assert_eq!(samples.len(), 12);
+        assert_eq!(samples.len(), 13);
         for sample in samples {
             let text = sample.to_string();
             assert!(parse(&text).is_ok(), "sample did not parse: {text}");
