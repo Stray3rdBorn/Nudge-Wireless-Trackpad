@@ -1,0 +1,7 @@
+[
+  { "type": "devices" },
+  { "type": "revoke", "id": "a1b2c3d4" },
+  { "type": "disconnect" },
+  { "type": "logout" },
+  { "type": "pair" }
+]
