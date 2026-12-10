@@ -125,6 +125,8 @@ const PIXELS_PER_NOTCH = 30;
 // A touch counts as a tap when it is short and the fingers barely moved.
 const TAP_MAX_MS = 250;
 const TAP_MAX_MOVE = 10;
+// A touch that lands this soon after a tap starts a drag instead of a new tap.
+const DRAG_WINDOW_MS = 300;
 
 // Every finger currently on the pad with its last known position, keyed by pointer id.
 const fingers = new Map<number, { x: number; y: number }>();
@@ -133,6 +135,11 @@ const fingers = new Map<number, { x: number; y: number }>();
 let touchStart = 0;
 let mostFingers = 0;
 let travelled = 0;
+
+// When the last tap ended, minus infinity means no tap is waiting for a drag.
+let lastTapEnd = -Infinity;
+// True while the left button is held down on the PC.
+let dragging = false;
 
 // Movement collected since the last frame. Whole units are sent, the fraction stays for the next frame,
 // otherwise slow finger movement would round down to nothing.
@@ -149,6 +156,12 @@ pad.addEventListener("pointerdown", (event) => {
     touchStart = performance.now();
     mostFingers = 0;
     travelled = 0;
+
+    // A touch right after a tap holds the left button down until the finger lifts.
+    if (performance.now() - lastTapEnd < DRAG_WINDOW_MS) {
+      dragging = true;
+      send({ type: "drag", action: "start" });
+    }
   }
   fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   mostFingers = Math.max(mostFingers, fingers.size);
@@ -215,13 +228,25 @@ function release(event: PointerEvent) {
   pendingScrollX = 0;
   pendingScrollY = 0;
 
+  // The last finger lifting ends a drag, and a cancelled touch ends it too.
+  if (dragging) {
+    dragging = false;
+    lastTapEnd = -Infinity;
+    send({ type: "drag", action: "end" });
+    return;
+  }
+
   const quick = performance.now() - touchStart < TAP_MAX_MS;
   const still = travelled < TAP_MAX_MOVE;
   // A cancelled touch is never a tap.
   if (event.type !== "pointerup" || !quick || !still) return;
 
   // One finger taps the left button, two fingers tap the right button.
-  if (mostFingers === 1) send({ type: "click", button: "left" });
+  if (mostFingers === 1) {
+    send({ type: "click", button: "left" });
+    // Remembers the moment so a quick second touch can turn into a drag.
+    lastTapEnd = performance.now();
+  }
   if (mostFingers === 2) send({ type: "click", button: "right" });
 }
 
