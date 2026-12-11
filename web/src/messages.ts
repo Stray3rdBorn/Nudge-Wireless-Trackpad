@@ -20,7 +20,7 @@ export type Welcome =
   // pairing worked, here is the token to keep
   | { type: "paired"; token: string }
   // token accepted, already taken, or refused
-  | { type: "welcome" | "busy" | "denied" };
+  | { type: "welcome" | "Busy" | "Full" | "denied" };
 
 // manage messages sent once the phone is in, mirrors the Manage enum in src/message.rs
 export type Manage =

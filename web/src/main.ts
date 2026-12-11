@@ -1,5 +1,5 @@
 // message shapes shared with the PC
-import type { Command, Hello, Welcome } from "./messages";
+import type { Command, Hello, Info, Manage, Phone, Welcome } from "./messages";
 
 // the bits of the page that get changed
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
@@ -17,6 +17,28 @@ const pairForm = document.querySelector<HTMLFormElement>("#pair")!;
 const nameInput = document.querySelector<HTMLInputElement>("#name")!;
 // touchpad plus buttons
 const remote = document.querySelector<HTMLElement>("#remote")!;
+// comes back after the connection drops
+const reconnectButton =
+  document.querySelector<HTMLButtonElement>("#reconnect")!;
+
+// paired phones panel
+const phones = document.querySelector<HTMLDetailsElement>("#phones")!;
+const phoneList = document.querySelector<HTMLUListElement>("#phone-list")!;
+const phoneNote = document.querySelector<HTMLParagraphElement>("#phone-note")!;
+const addPhoneButton = document.querySelector<HTMLButtonElement>("#add-phone")!;
+const disconnectButton =
+  document.querySelector<HTMLButtonElement>("#disconnect")!;
+const logoutButton = document.querySelector<HTMLButtonElement>("#logout")!;
+
+// custom yes or no box
+const confirmBox = document.querySelector<HTMLDialogElement>("#confirm")!;
+const confirmText =
+  document.querySelector<HTMLParagraphElement>("#confirm-text")!;
+// QR box for pairing another phone
+const pairingBox = document.querySelector<HTMLDialogElement>("#pairing")!;
+const qrCanvas = document.querySelector<HTMLCanvasElement>("#qr")!;
+const pairingTime =
+  document.querySelector<HTMLParagraphElement>("#pairing-time")!;
 
 // label under which the token sits in the browser
 const TOKEN_KEY = "nudge-token";
@@ -31,9 +53,131 @@ window.addEventListener("hashchange", () => location.reload());
 let socket: WebSocket | undefined;
 // true once the PC says yes
 let trusted = false;
+// true once the PC said why it is closing, so the close that follows keeps that message
+let explained = false;
+
+// sends a manage message, same rule as commands: only when in and open
+function manage(message: Manage) {
+  if (!trusted || socket?.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify(message));
+}
+
+// shows the custom pop up and gives back true when Confirm was pressed
+function ask(question: string): Promise<boolean> {
+  confirmText.textContent = question;
+  // Escape closes the box without a button, so start from no or an old yes would stick
+  confirmBox.returnValue = "no";
+  return new Promise((resolve) => {
+    // the form closes the box and leaves the pressed button's value in returnValue
+    confirmBox.addEventListener(
+      "close",
+      () => resolve(confirmBox.returnValue === "yes"),
+      { once: true },
+    );
+    confirmBox.showModal();
+  });
+}
+
+// "just now", "5 min ago", same wording as the PC window
+function ago(seconds: number) {
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return `${Math.floor(seconds / 86400)} d ago`;
+}
+
+// draws the paired phones list
+function showPhones(list: Phone[], max: number) {
+  // start clean
+  phoneList.replaceChildren();
+  for (const phone of list) {
+    const item = document.createElement("li");
+    const text = document.createElement("span");
+    // Names come from phones, so they only ever go in as text, never as HTML.
+    text.textContent = phone.you ? `${phone.name} (this phone)` : phone.name;
+    const when = document.createElement("small");
+    when.textContent = phone.online
+      ? "Active now"
+      : `Last seen ${ago(phone.ago)}`;
+    text.append(when);
+    item.append(text);
+    // this phone uses Log out instead
+    if (!phone.you) {
+      const remove = document.createElement("button");
+      remove.textContent = "Remove";
+      remove.addEventListener("click", async () => {
+        if (await ask(`Remove ${phone.name}? It will have to pair again.`))
+          manage({ type: "revoke", id: phone.id });
+      });
+      item.append(remove);
+    }
+    phoneList.append(item);
+  }
+  phoneNote.textContent = `${list.length} of ${max} phones paired`;
+}
+
+// timer of the pairing countdown
+let countdown: number | undefined;
+
+// draws the QR the PC sent, modules is a string of 0 and 1
+function showPairing(size: number, modules: string, expires: number) {
+  // blank border around the code, scanners need it
+  const quiet = 4;
+  const total = size + quiet * 2;
+  // whole pixels per module keeps the edges sharp
+  const scale = Math.max(1, Math.floor(260 / total));
+  qrCanvas.width = total * scale;
+  qrCanvas.height = total * scale;
+  const context = qrCanvas.getContext("2d")!;
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
+  context.fillStyle = "#000";
+  for (let i = 0; i < modules.length; i++) {
+    if (modules[i] === "1") {
+      context.fillRect(
+        ((i % size) + quiet) * scale,
+        (Math.floor(i / size) + quiet) * scale,
+        scale,
+        scale,
+      );
+    }
+  }
+  // the secret dies after this long, so show the time left
+  const end = Date.now() + expires * 1000;
+  clearInterval(countdown);
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    pairingTime.textContent =
+      left > 0 ? `Expires in ${left}s` : "Expired, close this and try again";
+    if (left === 0) clearInterval(countdown);
+  };
+  tick();
+  countdown = setInterval(tick, 1000);
+  if (!pairingBox.open) pairingBox.showModal();
+}
+// closing the box stops the countdown
+pairingBox.addEventListener("close", () => clearInterval(countdown));
+
+// the PC is ending this connection, say why and what comes next
+function goodbye(reason: Extract<Info, { type: "bye" }>["reason"]) {
+  explained = true;
+  if (reason === "logged_out") {
+    localStorage.removeItem(TOKEN_KEY);
+    status.textContent = "Logged out. Scan a QR on the PC to pair again";
+  } else if (reason === "revoked") {
+    localStorage.removeItem(TOKEN_KEY);
+    status.textContent =
+      "This phone was removed. Scan a QR on the PC to pair again";
+  } else if (reason === "replaced") {
+    status.textContent = "Connected from somewhere else";
+  } else {
+    status.textContent = "Disconnected";
+  }
+}
 
 // opens the connection and introduces the phone
 function connect(hello: Hello) {
+  explained = false;
   // same address the page came from
   socket = new WebSocket(`ws://${location.host}/ws`);
   // show progress
@@ -42,20 +186,37 @@ function connect(hello: Hello) {
   socket.addEventListener("open", () => socket!.send(JSON.stringify(hello)));
   // connection gone
   socket.addEventListener("close", () => {
-    // hide the controls
+    // hide the controls and any open boxes
     remote.hidden = true;
-    // keep a busy or denied note if one is already showing
-    if (trusted) status.textContent = "Disconnected, reload to reconnect";
+    pairingBox.close();
+    confirmBox.close("no");
+    // keep a bye, busy or denied note if one is already showing
+    if (trusted && !explained) status.textContent = "Connection lost";
     // never got in and no reason given
-    else if (status.textContent === "Connecting")
-      status.textContent = "Could not connect, reload to retry";
+    else if (!trusted && status.textContent === "Connecting")
+      status.textContent = "Could not connect";
+    trusted = false;
+    // a saved token means the phone can try again with one tap
+    reconnectButton.hidden = localStorage.getItem(TOKEN_KEY) === null;
   });
   // anything the PC says
   socket.addEventListener("message", (event) => {
     // raw text
     const answer = String(event.data);
-    // already in, so this answers a command
+    // already in, so this answers a command or manage message
     if (trusted) {
+      // JSON answers are the manage ones, plain words answer commands
+      if (answer.startsWith("{")) {
+        const info = JSON.parse(answer) as Info;
+        if (info.type === "devices") showPhones(info.phones, info.max);
+        else if (info.type === "pairing")
+          showPairing(info.size, info.modules, info.expires);
+        else if (info.type === "pairing_refused")
+          reply.textContent = `Limit of ${info.max} phones reached, remove one first`;
+        else if (info.type === "bye") goodbye(info.reason);
+        else reply.textContent = `PC says: ${info.message}`;
+        return;
+      }
       // only problems are worth showing
       reply.textContent = answer === "ok" ? "" : `PC says: ${answer}`;
       // done
@@ -64,15 +225,18 @@ function connect(hello: Hello) {
     // otherwise it answers the hello
     const welcome = JSON.parse(answer) as Welcome;
     // another phone is connected
-    if (welcome.type === "busy") {
+    if (welcome.type === "Busy") {
       // say so
-      status.textContent = "Another phone is connected, reload later";
+      status.textContent = "Another phone is connected, try again later";
+    } else if (welcome.type === "Full") {
+      status.textContent =
+        "The PC has no room for another phone, remove one there first";
     } else if (welcome.type === "denied") {
       // a dead token is useless, drop it
       if (hello.type === "login") localStorage.removeItem(TOKEN_KEY);
       // say what to do next
       status.textContent =
-        "Not allowed, run start --pair on the PC and scan again";
+        "Not allowed, pair this phone again with a new QR from the PC";
     } else {
       // first time pairing, keep the token
       if (welcome.type === "paired")
@@ -81,8 +245,12 @@ function connect(hello: Hello) {
       trusted = true;
       // update the line at the top
       status.textContent = "Connected";
+      reply.textContent = "";
+      reconnectButton.hidden = true;
       // show the controls
       remote.hidden = false;
+      // fill in the paired phones list
+      manage({ type: "devices" });
     }
   });
 }
@@ -111,6 +279,31 @@ pairForm.addEventListener("submit", (event) => {
   pairForm.hidden = true;
   // send the secret and name
   connect({ type: "pair", secret, name: nameInput.value });
+});
+
+// Reconnect button, logs in again with the saved token
+reconnectButton.addEventListener("click", () => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token === null) return;
+  reconnectButton.hidden = true;
+  connect({ type: "login", token });
+});
+
+// opening the panel shows fresh numbers
+phones.addEventListener("toggle", () => {
+  if (phones.open) manage({ type: "devices" });
+});
+// asks the PC for a QR, the answer opens the pop up
+addPhoneButton.addEventListener("click", () => manage({ type: "pair" }));
+disconnectButton.addEventListener("click", async () => {
+  if (await ask("Disconnect? This phone stays paired and can reconnect."))
+    manage({ type: "disconnect" });
+});
+logoutButton.addEventListener("click", async () => {
+  if (
+    await ask("Log out? This phone will be unpaired and has to scan a new QR.")
+  )
+    manage({ type: "logout" });
 });
 
 function send(command: Command) {
