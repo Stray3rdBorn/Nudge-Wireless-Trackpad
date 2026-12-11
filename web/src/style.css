@@ -74,3 +74,82 @@ button:active {
   touch-action: none;
   user-select: none;
 }
+
+/* paired phones panel */
+details {
+  margin-top: 16px;
+  padding: 12px;
+  background: #421619;
+  border-radius: 14px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* one phone per line, name on the left and the action on the right */
+#phone-list {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+#phone-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+/* small grey line under a name */
+#phone-list small {
+  display: block;
+  color: #d58936;
+}
+
+#phone-note {
+  color: #d58936;
+}
+
+/* the account buttons stack under the list */
+details > button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* scary actions get a red tint */
+.danger {
+  background: #a44200;
+}
+
+/* both pop ups */
+dialog {
+  width: min(320px, 90vw);
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  background: #421619;
+  color: inherit;
+  text-align: center;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* cancel and confirm side by side */
+#confirm .row {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* the QR, white behind it so cameras can read it */
+#qr {
+  display: block;
+  margin: 0 auto 12px;
+  width: 260px;
+  height: 260px;
+  background: #fff;
+  image-rendering: pixelated;
+}
