@@ -2,10 +2,10 @@
 use std::time::{Duration, Instant};
 
 // the QR renderer that packs two rows into one line of text
-use qrcode::{QrCode, render::unicode::Dense1x2};
+use qrcode::{Color, QrCode, render::unicode::Dense1x2};
 
 // the secret dies after 2 minutes
-const LIFETIME: Duration = Duration::from_secs(120);
+pub const LIFETIME: Duration = Duration::from_secs(120);
 // 5 wrong guesses and pairing shuts
 const MAX_WRONG: u8 = 5;
 
@@ -97,6 +97,19 @@ pub fn qr(link: &str) -> Result<String, qrcode::types::QrError> {
         .build())
 }
 
+// the same QR as a grid of 0 and 1 characters, row after row, so the phone page can draw it itself
+pub fn qr_modules(link: &str) -> Result<(usize, String), qrcode::types::QrError> {
+    let code = QrCode::new(link)?;
+    // dark squares become 1, light squares 0
+    let modules = code
+        .to_colors()
+        .into_iter()
+        .map(|color| if color == Color::Dark { '1' } else { '0' })
+        .collect();
+    // the grid is square, so the width is enough to cut the string back into rows
+    Ok((code.width(), modules))
+}
+
 #[cfg(test)]
 mod tests {
     // pull in everything above
@@ -126,6 +139,14 @@ mod tests {
         let late = Instant::now() + LIFETIME + Duration::from_secs(1);
         // refused
         assert!(!pairing.try_secret(&secret, late));
+    }
+
+    // the module string must be exactly width times width
+    #[test]
+    fn qr_modules_are_square() {
+        let (size, modules) = qr_modules("http://192.168.1.20:8787/#abc").unwrap();
+        assert_eq!(modules.len(), size * size);
+        assert!(modules.chars().all(|c| c == '0' || c == '1'));
     }
 
     // 5 misses lock out even the right secret

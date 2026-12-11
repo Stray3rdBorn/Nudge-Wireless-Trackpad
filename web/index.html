@@ -6,6 +6,8 @@
     <title>Nudge</title>
     <!-- name, colors and icon used when the page is added to the home screen -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- icon for the home screen on iPhones -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- colors the top bar of the phone browser to match the page -->
     <meta name="theme-color" content="#14141c" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -13,6 +15,8 @@
   <body>
     <h1>Nudge</h1>
     <p id="status">Connecting</p>
+    <!-- shows after the connection drops, uses the saved token to come back -->
+    <button id="reconnect" hidden>Reconnect</button>
     <!-- only shows up after scanning the QR -->
     <form id="pair" hidden>
       <!-- name for this phone -->
@@ -29,8 +33,40 @@
         <div class="row" id="row-volume"></div>
         <div class="row" id="row-media"></div>
       </div>
+      <!-- the paired phones and the account buttons -->
+      <details id="phones">
+        <summary>Paired phones</summary>
+        <!-- filled in from what the PC sends -->
+        <ul id="phone-list"></ul>
+        <p id="phone-note"></p>
+        <!-- a QR for another phone -->
+        <button id="add-phone">Pair a new phone</button>
+        <!-- stop the connection, stay paired -->
+        <button id="disconnect">Disconnect</button>
+        <!-- unpair this phone -->
+        <button id="logout">Log out</button>
+      </details>
     </main>
     <p id="reply"></p>
+    <!-- custom yes or no box, the native one looks out of place -->
+    <dialog id="confirm">
+      <form method="dialog">
+        <p id="confirm-text"></p>
+        <div class="row">
+          <button value="no">Cancel</button>
+          <button value="yes" class="danger">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+    <!-- QR for pairing another phone -->
+    <dialog id="pairing">
+      <form method="dialog">
+        <p>Scan this with the new phone</p>
+        <canvas id="qr"></canvas>
+        <p id="pairing-time"></p>
+        <button>Close</button>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

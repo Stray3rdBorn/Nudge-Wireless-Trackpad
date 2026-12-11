@@ -4,7 +4,7 @@ name: CI
 # when the workflow wakes up
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 # the job only reads the code, so that is all it gets
