@@ -102,8 +102,7 @@ mod tests {
     #[test]
     fn every_sample_parses() {
         let samples: Vec<serde_json::Value> = serde_json::from_str(SAMPLES).unwrap();
-        assert_eq!(samples.len(), 13
-    );
+        assert_eq!(samples.len(), 13);
         for sample in samples {
             let text = sample.to_string();
             assert!(parse(&text).is_ok(), "sample did not parse: {text}");
@@ -159,7 +158,7 @@ mod tests {
         assert!(parse("hello").is_err());
     }
 
-     // one example of every manage message, the TypeScript types in web/src/messages.ts mirror this list
+    // one example of every manage message, the TypeScript types in web/src/messages.ts mirror this list
     const MANAGE_SAMPLES: &str = include_str!("../contract/manage_samples.json");
 
     #[test]
