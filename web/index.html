@@ -13,10 +13,11 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <h1>Nudge</h1>
-    <p id="status">Connecting</p>
-    <!-- shows after the connection drops, uses the saved token to come back -->
-    <button id="reconnect" hidden>Reconnect</button>
+    <!-- title on the left, connection status on the right -->
+    <header>
+      <h1>Nudge</h1>
+      <p id="status">Connecting</p>
+    </header>
     <!-- only shows up after scanning the QR -->
     <form id="pair" hidden>
       <!-- name for this phone -->
@@ -35,7 +36,7 @@
       </div>
       <!-- the paired phones and the account buttons -->
       <details id="phones">
-        <summary>Paired phones</summary>
+        <summary>Paired Phones</summary>
         <!-- filled in from what the PC sends -->
         <ul id="phone-list"></ul>
         <p id="phone-note"></p>
@@ -47,6 +48,12 @@
         <button id="logout">Log out</button>
       </details>
     </main>
+    <!-- takes the place of the remote when the connection ends -->
+    <section id="offline" hidden>
+      <p id="offline-note"></p>
+      <!-- logs in again with the saved token -->
+      <button id="reconnect" hidden>Reconnect</button>
+    </section>
     <p id="reply"></p>
     <!-- custom yes or no box, the native one looks out of place -->
     <dialog id="confirm">
