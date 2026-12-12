@@ -14,6 +14,7 @@ Nudge is a hobby project. It's small, it does a few things, and it tries to do t
 - **Click buttons.** Left and right click buttons under the touchpad for when tapping isn't precise enough.
 - **Volume.** Volume down, mute and volume up.
 - **Media.** Previous, play/pause and next.
+- **Auto reconnect.** Switch to another app and come back, and the page logs in again by itself.
 - **Phone manager.** A Paired phones panel on the page lists every paired phone with its last seen time, pairs another phone with a QR, removes phones, disconnects and logs out. The same things work from the Nudge window on the PC.
 
 No keyboard typing and no screen sharing. That's on purpose, it keeps things small.
@@ -28,7 +29,7 @@ The PC side is Rust with [axum](https://github.com/tokio-rs/axum) and [enigo](ht
 
 You need a Windows PC and a phone on the same wifi.
 
-1. Download `nudge-v0.3.0-windows-x64.exe` from the [Releases](https://github.com/Stray3rdBorn/Nudge-Wireless-Trackpad/releases) page.
+1. Download `nudge-v1.0.0-windows-x64.exe` from the [Releases](https://github.com/Stray3rdBorn/Nudge-Wireless-Trackpad/releases) page.
 2. Run it. Double clicking works, but [Windows Terminal](https://aka.ms/terminal) is better: it draws the QR code best, and an old console window freezes the program when you click inside it (press Enter to wake it up).
 3. The first time, Windows asks about the firewall. Allow **private networks** only.
 4. A QR code shows up in the window. Scan it with your phone's camera.
@@ -44,7 +45,9 @@ Up to 5 phones can be paired, but only one can be connected at a time.
 
 Open the page on the phone, then use the browser menu and pick **Add to Home screen**. It gets a Nudge icon like any other app. The icon and name come from the web app manifest the page ships with.
 
-Nudge uses plain HTTP, so Chrome adds a shortcut instead of a fully installed app, and whether it opens without the address bar depends on the phone. iPhones only take a PNG icon, so they show a plain page screenshot until one is added.
+Nudge uses plain HTTP, so Chrome adds a shortcut instead of a fully installed app, and whether it opens without the address bar depends on the phone.
+
+The exe has the same icon, so it looks right in Explorer and on the taskbar.
 
 ### Managing phones
 
@@ -62,7 +65,7 @@ Each of them asks you to confirm first. Only phones that are logged in can see t
 Every release has a `.sha256` file next to the exe. To check that your download matches, run this in PowerShell and compare the result with the text in that file:
 
 ```powershell
-Get-FileHash .\nudge-v0.3.0-windows-x64.exe -Algorithm SHA256
+Get-FileHash .\nudge-v1.0.0-windows-x64.exe -Algorithm SHA256
 ```
 
 ## Commands
@@ -110,9 +113,8 @@ It does use plain HTTP, so use it on a network you trust. The full list of what'
 - Plain HTTP, see above.
 - Windows ignores input sent to programs running as administrator and to the lock screen.
 - The exe isn't code signed, so Windows SmartScreen will warn you. Click **More info**, then **Run anyway**.
-- Locking the phone screen or switching away from the page usually drops the connection. Tap **Reconnect** or reload the page.
-- Closing Nudge with Ctrl+C or the window while a drag is held leaves the left button pressed on the PC. Click once to let it go.
-- If Nudge is killed instead of closed normally (Task Manager, power cut), the last seen time of a connected phone shows when it logged in.
+- Phone browsers cut the connection when you leave the page or lock the screen. Nudge logs back in by itself when you come back. If the PC went to sleep or was shut down, tap **Reconnect** once it's back on.
+- If Nudge is killed instead of closed normally (Task Manager, power cut), the last seen time of a connected phone shows when it logged in, and a drag that was held leaves the left button pressed. Click once to let it go.
 - If your router gives the PC a new address, the phone sees a new site and you have to pair again.
 - Open the page with the IP address Nudge prints, not a computer name.
 
@@ -123,6 +125,8 @@ It does use plain HTTP, so use it on a network you trust. The full list of what'
 **The QR code looks garbled.** Run Nudge in Windows Terminal instead of an old console window.
 
 **The page says "another phone is connected".** Only one phone at a time. Disconnect the other one from its page or type `disconnect` in the Nudge window. If it just disappeared, wait about 30 seconds and try again.
+
+**The home screen shortcut doesn't show up.** Some phones don't let Chrome add shortcuts by default. Open the phone's Settings, then Apps, then Chrome, then Permissions, and turn on the home screen shortcuts option. Then add it again.
 
 **The page says "not allowed".** The pairing code expired or the phone was removed. Type `pair` in the Nudge window and scan again.
 
@@ -143,7 +147,7 @@ cd ..
 cargo build --release
 ```
 
-The exe ends up in `target\release\nudge.exe`. Run the tests with `cargo test`.
+The exe ends up in `target\release\nudge.exe`. The icon gets added during the build, which needs the Windows SDK. It comes with the Visual Studio Build Tools that Rust already asks for on Windows. Run the tests with `cargo test`.
 
 ## License
 
