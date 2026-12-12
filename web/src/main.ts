@@ -17,6 +17,11 @@ const pairForm = document.querySelector<HTMLFormElement>("#pair")!;
 const nameInput = document.querySelector<HTMLInputElement>("#name")!;
 // touchpad plus buttons
 const remote = document.querySelector<HTMLElement>("#remote")!;
+// takes the place of the remote when the connection ends
+const offlinePanel = document.querySelector<HTMLElement>("#offline")!;
+// the reason shown on it
+const offlineNote =
+  document.querySelector<HTMLParagraphElement>("#offline-note")!;
 // comes back after the connection drops
 const reconnectButton =
   document.querySelector<HTMLButtonElement>("#reconnect")!;
@@ -160,20 +165,29 @@ function showPairing(size: number, modules: string, expires: number) {
 // closing the box stops the countdown
 pairingBox.addEventListener("close", () => clearInterval(countdown));
 
+// shows the offline screen in place of the remote, the button only shows when the saved token can still work
+function goOffline(message: string, canRetry: boolean) {
+  remote.hidden = true;
+  status.classList.remove("online");
+  status.textContent = "Offline";
+  offlineNote.textContent = message;
+  reconnectButton.hidden = !canRetry || localStorage.getItem(TOKEN_KEY) === null;
+  offlinePanel.hidden = false;
+}
+
 // the PC is ending this connection, say why and what comes next
 function goodbye(reason: Extract<Info, { type: "bye" }>["reason"]) {
   explained = true;
   if (reason === "logged_out") {
     localStorage.removeItem(TOKEN_KEY);
-    status.textContent = "Logged out. Scan a QR on the PC to pair again";
+    goOffline("Logged out. Scan a QR on the PC to pair again", false);
   } else if (reason === "revoked") {
     localStorage.removeItem(TOKEN_KEY);
-    status.textContent =
-      "This phone was removed. Scan a QR on the PC to pair again";
+    goOffline("This phone was removed. Scan a QR on the PC to pair again", false);
   } else if (reason === "replaced") {
-    status.textContent = "Connected from somewhere else";
+    goOffline("Connected from somewhere else", true);
   } else {
-    status.textContent = "Disconnected";
+    goOffline("Disconnected", true);
   }
 }
 
@@ -208,6 +222,7 @@ function connect(hello: Hello) {
   // same address the page came from
   socket = new WebSocket(`ws://${location.host}/ws`);
   // show progress
+  offlinePanel.hidden = true;
   status.textContent = "Connecting";
   // hello goes first, the PC only waits 5 seconds
   socket.addEventListener("open", () => socket!.send(JSON.stringify(hello)));
@@ -217,14 +232,10 @@ function connect(hello: Hello) {
     remote.hidden = true;
     pairingBox.close();
     confirmBox.close("no");
-    // keep a bye, busy or denied note if one is already showing
-    if (trusted && !explained) status.textContent = "Connection lost";
-    // never got in and no reason given
-    else if (!trusted && status.textContent === "Connecting")
-      status.textContent = "Could not connect";
+    // a reason already on screen (bye, busy, not allowed) stays, otherwise the connection just vanished
+    if (offlinePanel.hidden) goOffline(trusted ? "Connection lost" : "Could not connect", true);
     trusted = false;
-    // a saved token means the phone can try again with one tap
-    reconnectButton.hidden = localStorage.getItem(TOKEN_KEY) === null;
+    if (wasAway) resume();
   });
   // anything the PC says
   socket.addEventListener("message", (event) => {
@@ -254,16 +265,14 @@ function connect(hello: Hello) {
     // another phone is connected
     if (welcome.type === "Busy") {
       // say so
-      status.textContent = "Another phone is connected, try again later";
+      goOffline("Another phone is connected, try again later", true);
     } else if (welcome.type === "Full") {
-      status.textContent =
-        "The PC has no room for another phone, remove one there first";
+      goOffline("The PC has no room for another phone, remove one there first", false);
     } else if (welcome.type === "denied") {
       // a dead token is useless, drop it
       if (hello.type === "login") localStorage.removeItem(TOKEN_KEY);
       // say what to do next
-      status.textContent =
-        "Not allowed, pair this phone again with a new QR from the PC";
+      goOffline("Not allowed, pair this phone again with a new QR from the PC", false);
     } else {
       // first time pairing, keep the token
       if (welcome.type === "paired")
@@ -272,6 +281,7 @@ function connect(hello: Hello) {
       trusted = true;
       // update the line at the top
       status.textContent = "Connected";
+      status.classList.add("online");
       reply.textContent = "";
       reconnectButton.hidden = true;
       // the connection may only now be noticed as dead after coming back to the page
@@ -297,7 +307,7 @@ if (secret) {
   connect({ type: "login", token: saved });
 } else {
   // nothing to go on
-  status.textContent = "Scan the QR on the PC to pair";
+  goOffline("Scan the QR on the PC to pair", false);
 }
 
 // Pair button pressed
