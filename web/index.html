@@ -36,16 +36,19 @@
       </div>
       <!-- the paired phones and the account buttons -->
       <details id="phones">
-        <summary>Paired Phones</summary>
+        <summary>Paired phones <span id="phone-count"></span></summary>
         <!-- filled in from what the PC sends -->
         <ul id="phone-list"></ul>
-        <p id="phone-note"></p>
         <!-- a QR for another phone -->
-        <button id="add-phone">Pair a new phone</button>
-        <!-- stop the connection, stay paired -->
-        <button id="disconnect">Disconnect</button>
-        <!-- unpair this phone -->
-        <button id="logout">Log out</button>
+        <div class="row" id="row-add">
+          <button id="add-phone">Pair a new phone</button>
+        </div>
+        <div class="row" id="row-account">
+          <!-- stop the connection, stay paired -->
+          <button id="disconnect">Disconnect</button>
+          <!-- unpair this phone -->
+          <button id="logout">Log out</button>
+        </div>
       </details>
     </main>
     <!-- takes the place of the remote when the connection ends -->

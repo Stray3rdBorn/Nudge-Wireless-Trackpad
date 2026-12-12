@@ -11,7 +11,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 h1 {
@@ -134,7 +134,7 @@ summary {
 
 /* one phone per line, name on the left and the action on the right */
 #phone-list {
-  margin: 12px 0;
+  margin: 8px 0;
   padding: 0;
   list-style: none;
 }
@@ -144,7 +144,7 @@ summary {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 /* small grey line under a name */
@@ -153,15 +153,14 @@ summary {
   color: #d58936;
 }
 
-#phone-note {
-  color: #d58936;
+/* pair on its own row, disconnect and log out side by side under it */
+#row-add,
+#row-account {
+  margin-top: 8px;
 }
 
-/* the account buttons stack under the list */
-details > button {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
+#row-account {
+  grid-template-columns: 1fr 1fr;
 }
 
 /* scary actions get a red tint */

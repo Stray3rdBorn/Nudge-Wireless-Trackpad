@@ -29,7 +29,7 @@ const reconnectButton =
 // paired phones panel
 const phones = document.querySelector<HTMLDetailsElement>("#phones")!;
 const phoneList = document.querySelector<HTMLUListElement>("#phone-list")!;
-const phoneNote = document.querySelector<HTMLParagraphElement>("#phone-note")!;
+const phoneCount = document.querySelector<HTMLSpanElement>("#phone-count")!;
 const addPhoneButton = document.querySelector<HTMLButtonElement>("#add-phone")!;
 const disconnectButton =
   document.querySelector<HTMLButtonElement>("#disconnect")!;
@@ -120,7 +120,7 @@ function showPhones(list: Phone[], max: number) {
     }
     phoneList.append(item);
   }
-  phoneNote.textContent = `${list.length} of ${max} phones paired`;
+  phoneCount.textContent = `(${list.length}/${max})`;
 }
 
 // timer of the pairing countdown
