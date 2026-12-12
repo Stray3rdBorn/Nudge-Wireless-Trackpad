@@ -6,7 +6,11 @@ use std::net::SocketAddr;
 // where devices.json lives
 use std::path::PathBuf;
 // shared ownership, a lock for quick sync use, and the channel to the input thread
-use std::sync::{Arc, Mutex as StdMutex, MutexGuard, mpsc::Sender};
+use std::sync::{
+    Arc, Mutex as StdMutex, MutexGuard,
+    atomic::{AtomicBool, Ordering},
+    mpsc::Sender,
+};
 // timeouts and clocks
 use std::time::{Duration, Instant};
 
@@ -132,6 +136,8 @@ pub struct App {
     origin: String,
     // who holds the slot, so the PC window can push that phone off
     current: StdMutex<Option<Current>>,
+    // true while the left button is held down for a drag, it must never outlive the connection or the program
+    held: AtomicBool,
 }
 
 impl App {
@@ -150,6 +156,7 @@ impl App {
             slot: Arc::new(Mutex::new(())),
             origin: format!("http://{address}"),
             current: StdMutex::new(None),
+            held: AtomicBool::new(false),
         }
     }
 
@@ -209,9 +216,27 @@ impl App {
         // the part after # never gets sent to a server by the browser
         Ok(format!("{}/#{}", self.origin, secret))
     }
+    // let go of the left button if a drag is still held, so it isn't left pressed
+    fn release_drag(&self) -> bool {
+        // swap reads and clears in one step, so only one caller ever lets go
+        let held = self.held.swap(false, Ordering::SeqCst);
+        if held {
+            println!("let go of a held mouse button");
+            // a failed send means the input thread has stopped, nothing is left to release
+            let _ = self.input.send(Command::Drag {
+                action: DragAction::End,
+            });
+        }
+        held
+    }
 
     // called when the program is stopping, every connected phone gets its leave time saved
     pub fn shutdown(&self) {
+        // a drag still held when the program stops would leave the button pressed
+        if self.release_drag() {
+            // the input thread needs a moment to carry it out before the program exits
+            std::thread::sleep(Duration::from_millis(100));
+        }
         if let Err(error) = devices::offline_all(&self.devices, true) {
             eprintln!("Could not save the last seen times: {error}");
         }
@@ -575,8 +600,6 @@ async fn session(
 ) {
     // counts messages per second
     let mut limit = RateLimit::new();
-    // true while the left button is held down for a drag, it must never outlive the connection
-    let mut dragging = false;
     // last time anything at all came in from the phone
     let mut heard = Instant::now();
     // devices.json as it looked a moment ago, any change means it's worth a reread
@@ -625,7 +648,8 @@ async fn session(
                                 }
                                 // remember the button state so it can be let go if the phone vanishes
                                 if let Command::Drag { action } = &command {
-                                    dragging = matches!(action, DragAction::Start);
+                                                                        app.held
+                                        .store(matches!(action, DragAction::Start), Ordering::SeqCst);
                                 }
                                 // A failed send means the input thread has stopped, so nothing can be carried out.
                                 if app.input.send(command).is_ok() {
@@ -700,12 +724,6 @@ async fn session(
             }
         }
     }
-
-    // a phone that leaves mid drag would leave the mouse button stuck down
-    if dragging {
-        println!("let go of a held mouse button");
-        let _ = app.input.send(Command::Drag {
-            action: DragAction::End,
-        });
-    }
+    // let go of the left button if the phone left mid drag
+    app.release_drag();
 }
