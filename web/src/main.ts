@@ -55,6 +55,8 @@ let socket: WebSocket | undefined;
 let trusted = false;
 // true once the PC said why it is closing, so the close that follows keeps that message
 let explained = false;
+// true after the page went to the background, until a login is tried again
+let wasAway = false;
 
 // sends a manage message, same rule as commands: only when in and open
 function manage(message: Manage) {
@@ -175,6 +177,31 @@ function goodbye(reason: Extract<Info, { type: "bye" }>["reason"]) {
   }
 }
 
+// logs in again on its own when the phone browser dropped the connection in the background
+function resume() {
+  // the page has to be in front
+  if (document.visibilityState !== "visible") return;
+  // never connected, so there is nothing to come back to
+  if (!socket) return;
+  // still in, or a login is already on its way
+  if (trusted || socket.readyState === WebSocket.CONNECTING) return;
+  // the PC ended it on purpose, only the Reconnect button brings it back
+  if (explained) return;
+  const token = localStorage.getItem(TOKEN_KEY);
+  // no token means logged out, removed or never paired
+  if (token === null) return;
+  // one try per trip to the background, a failed login must not loop
+  wasAway = false;
+  reconnectButton.hidden = true;
+  connect({ type: "login", token });
+}
+
+// leaving the page marks it, coming back tries to log in again
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") wasAway = true;
+  else resume();
+});
+
 // opens the connection and introduces the phone
 function connect(hello: Hello) {
   explained = false;
@@ -247,6 +274,8 @@ function connect(hello: Hello) {
       status.textContent = "Connected";
       reply.textContent = "";
       reconnectButton.hidden = true;
+      // the connection may only now be noticed as dead after coming back to the page
+      if (wasAway) resume();
       // show the controls
       remote.hidden = false;
       // fill in the paired phones list
